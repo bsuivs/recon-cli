@@ -1,99 +1,99 @@
 # SPEC — recon-cli (v0.1)
 
-## 1. Objetivo
-Ferramenta de linha de comando em Python (3.10+) que recebe um host (IPv4, IPv6 ou domínio) e uma lista/intervalo de portas TCP, informando o status de cada porta testada.
+## 1. Objective
+A Python (3.10+) command-line tool that accepts a host (IPv4, IPv6, or domain name) and a list/range of TCP ports, reporting the status of each tested port.
 
-## 2. Uso no Terminal (CLI)
-Exemplo de chamada esperada:
+## 2. CLI Usage
+Expected invocation:
 ```text
-python recon.py <alvo> [-p <portas>] [-t <timeout>] [-a | -s <status>]
+python recon.py <target> [-p <ports>] [-t <timeout>] [-a | -s <status>]
 ```
 
-- `<alvo>`: endereço IPv4, IPv6 ou domínio (ex.: `127.0.0.1`, `::1` ou `scanme.nmap.org`).
-- `-p / --ports`: portas TCP no intervalo `1–65535`. Aceita:
-  - porta única (ex.: `80`);
-  - lista separada por vírgula (ex.: `22,80,443`);
-  - intervalo inclusivo (ex.: `1-1000`);
-  - combinações (ex.: `22,80,8000-8010`).
-  - Duplicatas são removidas e as portas são escaneadas em ordem crescente.
-  - Quando omitido, usa a lista padrão de 14 portas comuns: `21, 22, 25, 53, 80, 110, 143, 443, 445, 3306, 3389, 5432, 8080, 8443`.
-- `-t / --timeout`: tempo máximo de espera por porta em segundos; número decimal positivo (`> 0`, padrão: `1.0`).
-- `-a / --all`: exibe o status de todas as portas testadas (`[OPEN]`, `[CLOSED]` ou `[FILTERED]`). Quando omitida (e sem `-s`), exibe apenas portas `[OPEN]`.
-- `-s / --status`: filtra os estados exibidos usando uma lista separada por vírgula entre `open`, `closed` e `filtered` (case-insensitive, ex.: `-s open,filtered`). Mutuamente exclusivo com `-a / --all`.
+- `<target>`: IPv4 address, IPv6 address, or domain name (e.g., `127.0.0.1`, `::1`, or `scanme.nmap.org`).
+- `-p / --ports`: TCP ports in the `1–65535` range. Accepts:
+  - a single port (e.g., `80`);
+  - a comma-separated list (e.g., `22,80,443`);
+  - an inclusive range (e.g., `1-1000`);
+  - combinations (e.g., `22,80,8000-8010`).
+  - Duplicates are removed and ports are scanned in ascending order.
+  - When omitted, uses the default list of 14 common ports: `21, 22, 25, 53, 80, 110, 143, 443, 445, 3306, 3389, 5432, 8080, 8443`.
+- `-t / --timeout`: maximum wait time per port in seconds; positive decimal number (`> 0`, default: `1.0`).
+- `-a / --all`: displays the status of all tested ports (`[OPEN]`, `[CLOSED]`, or `[FILTERED]`). When omitted (and without `-s`), displays only `[OPEN]` ports.
+- `-s / --status`: filters displayed states using a comma-separated list from `open`, `closed`, and `filtered` (case-insensitive, e.g., `-s open,filtered`). Mutually exclusive with `-a / --all`.
 
-## 3. Como funciona (Comportamento)
-- Usa apenas a biblioteca padrão do Python (`socket`, `argparse`, `errno`, `sys`).
-- Resolve o `<alvo>` uma única vez antes de iniciar a varredura usando `socket.getaddrinfo(alvo, None, type=socket.SOCK_STREAM)`, suportando IPv4 (`AF_INET`) e IPv6 (`AF_INET6`).
-- Utiliza o primeiro endereço resolvido (`family` e `sockaddr`, preservando `flowinfo` e `scopeid` em IPv6) para testar cada porta sequencialmente via TCP Connect (`socket.connect_ex`) com o timeout configurado.
-- Mapeamento dos estados de cada porta:
-  - Conexão estabelecida (`0`) -> `[OPEN]`
-  - Conexão recusada (`ECONNREFUSED`) -> `[CLOSED]`
-  - Tempo esgotado (`TimeoutError` / `EAGAIN` / `ETIMEDOUT`) ou rede/host inacessível (`EHOSTUNREACH` / `ENETUNREACH`) -> `[FILTERED]`
-- Exibição dos resultados:
-  - Padrão (sem `-a` e sem `-s`): exibe somente portas `[OPEN]`.
-  - Com `-a / --all`: exibe todas as portas testadas (`[OPEN]`, `[CLOSED]` e `[FILTERED]`).
-  - Com `-s / --status`: exibe somente as portas cujo estado corresponda aos filtros informados.
+## 3. Behavior
+- Uses only the Python standard library (`socket`, `argparse`, `errno`, `sys`).
+- Resolves `<target>` once before starting the scan using `socket.getaddrinfo(target, None, type=socket.SOCK_STREAM)`, supporting IPv4 (`AF_INET`) and IPv6 (`AF_INET6`).
+- Uses the first resolved address (`family` and `sockaddr`, preserving `flowinfo` and `scopeid` for IPv6) to test each port sequentially via TCP Connect (`socket.connect_ex`) with the configured timeout.
+- Port state mapping:
+  - Connection established (`0`) -> `[OPEN]`
+  - Connection refused (`ECONNREFUSED`) -> `[CLOSED]`
+  - Timed out (`TimeoutError` / `EAGAIN` / `ETIMEDOUT`) or host/network unreachable (`EHOSTUNREACH` / `ENETUNREACH`) -> `[FILTERED]`
+- Output display:
+  - Default (no `-a` and no `-s`): displays only `[OPEN]` ports.
+  - With `-a / --all`: displays all tested ports (`[OPEN]`, `[CLOSED]`, and `[FILTERED]`).
+  - With `-s / --status`: displays only ports whose state matches the specified filters.
 
-## 4. Exemplos de Saída
+## 4. Output Examples
 
-### Modo padrão (alvo IP)
+### Default mode (IP target)
 ```text
-Escaneando 127.0.0.1...
+Scanning 127.0.0.1...
 [OPEN] 22/tcp
 [OPEN] 80/tcp
-Concluído: 2 portas abertas encontradas.
+Done: 2 open ports found.
 ```
 
-### Modo `-a / --all` (alvo domínio)
+### `-a / --all` mode (domain target)
 ```text
-Escaneando scanme.nmap.org (45.33.32.156)...
+Scanning scanme.nmap.org (45.33.32.156)...
 [CLOSED] 21/tcp
 [OPEN] 22/tcp
 [FILTERED] 25/tcp
 [OPEN] 80/tcp
-Concluído: 2 portas abertas encontradas (4 testadas).
+Done: 2 open ports found (4 tested).
 ```
 
-### Modo `-s / --status open,filtered` (alvo domínio)
+### `-s / --status open,filtered` mode (domain target)
 ```text
-Escaneando scanme.nmap.org (45.33.32.156)...
+Scanning scanme.nmap.org (45.33.32.156)...
 [OPEN] 22/tcp
 [FILTERED] 25/tcp
 [OPEN] 80/tcp
-Concluído: 2 portas abertas encontradas (4 testadas).
+Done: 2 open ports found (4 tested).
 ```
 
-> Nota: ajustar concordância para `0 portas abertas encontradas` e `1 porta aberta encontrada`.
+> Note: adjust singular/plural wording for `0 open ports found` and `1 open port found`.
 
-## 5. Erros e Códigos de Saída
-Mensagens de erro devem ser escritas em `stderr`, enquanto os resultados da varredura vão para `stdout`.
+## 5. Errors and Exit Codes
+Error messages must be written to `stderr`, while scan results go to `stdout`.
 
-### Erros tratados
-- **Falha de DNS / domínio inexistente**: exibe mensagem amigável em `stderr` e encerra sem traceback.
-- **Porta ou especificação `-p` inválida**: porta fora de `1–65535`, texto não numérico, sintaxe malformada (ex.: `80,,443`, `80-`) ou intervalo invertido (ex.: `100-50`).
-- **Timeout `-t` inválido**: valor menor ou igual a zero (`<= 0`) ou não numérico.
-- **Filtro `-s / --status` inválido ou conflito com `-a`**: valor fora de `open`, `closed`, `filtered`, lista vazia (ex.: `-s ""` ou `-s open,`), ou uso simultâneo de `-a` e `-s`.
-- **Interrupção via `Ctrl+C` (`KeyboardInterrupt`)**: encerra de forma limpa sem traceback, informando que o scan foi interrompido e quantas portas abertas foram encontradas até o momento.
+### Handled errors
+- **DNS failure / nonexistent domain**: prints a user-friendly message to `stderr` and exits without a traceback.
+- **Invalid port or `-p` specification**: port outside `1–65535`, non-numeric text, malformed syntax (e.g., `80,,443`, `80-`), or reversed range (e.g., `100-50`).
+- **Invalid `-t` timeout**: value less than or equal to zero (`<= 0`) or non-numeric.
+- **Invalid `-s / --status` filter or conflict with `-a`**: value outside `open`, `closed`, `filtered`, empty list (e.g., `-s ""` or `-s open,`), or simultaneous use of `-a` and `-s`.
+- **`Ctrl+C` interruption (`KeyboardInterrupt`)**: exits cleanly without a traceback, reporting that the scan was interrupted and how many open ports were found so far.
 
-### Códigos de saída (*exit codes*)
-- `0`: varredura concluída com sucesso (mesmo quando `0` portas abertas forem encontradas).
-- `1`: erro em tempo de execução (ex.: falha de resolução DNS).
-- `2`: erro de uso ou argumentos inválidos (`argparse` / validação de `-p`, `-t`, `-s` ou conflito `-a` + `-s`).
-- `130`: execução interrompida pelo usuário via `Ctrl+C`.
+### Exit codes
+- `0`: scan completed successfully (even when `0` open ports are found).
+- `1`: runtime error (e.g., DNS resolution failure).
+- `2`: usage error or invalid arguments (`argparse` / validation of `-p`, `-t`, `-s`, or `-a` + `-s` conflict).
+- `130`: execution interrupted by the user via `Ctrl+C`.
 
-## 6. Fora de escopo na v0.1 (Futuras versões)
-- Threads / concorrência
-- Banner grabbing e recon HTTP
-- Saída em JSON / salvar em arquivo
+## 6. Out of Scope for v0.1 (Future Versions)
+- Threads / concurrency
+- Banner grabbing and HTTP recon
+- JSON output / saving to file
 - UDP scan
 
-## 7. Critérios de Aceite (v0.1)
-- [ ] Escanear `127.0.0.1` sem `-p` testa exatamente as 14 portas padrão (`21, 22, 25, 53, 80, 110, 143, 443, 445, 3306, 3389, 5432, 8080, 8443`) e lista apenas portas `[OPEN]`.
-- [ ] Escanear alvo IPv6 (ex.: `::1`) executa via `AF_INET6` sem erros.
-- [ ] Executar com `-a / --all` exibe corretamente `[OPEN]`, `[CLOSED]` e `[FILTERED]` conforme o retorno do TCP Connect.
-- [ ] Executar com `-s / --status` (ex.: `-s open,filtered` ou `-s CLOSED`) exibe somente os estados selecionados.
-- [ ] Executar com `-p` combinado (ex.: `-p 80,22,80,8000-8002`) remove duplicatas e testa em ordem crescente (`22, 80, 8000, 8001, 8002`).
-- [ ] Passar domínio válido exibe `<domínio> (<IP>)` no cabeçalho e resolve o DNS apenas uma vez.
-- [ ] Passar domínio inexistente retorna código `1` com mensagem clara em `stderr`.
-- [ ] Passar `-p` inválido (`0`, `70000`, `abc`, `100-50`), `-t` inválido (`0`, `-1`, `abc`), `-s` inválido (`foo`, `open,`) ou combinar `-a` com `-s` retorna código `2` em `stderr`.
-- [ ] Pressionar `Ctrl+C` durante a varredura encerra de forma limpa com código `130`.
+## 7. Acceptance Criteria (v0.1)
+- [ ] Scanning `127.0.0.1` without `-p` tests exactly the 14 default ports (`21, 22, 25, 53, 80, 110, 143, 443, 445, 3306, 3389, 5432, 8080, 8443`) and lists only `[OPEN]` ports.
+- [ ] Scanning an IPv6 target (e.g., `::1`) runs over `AF_INET6` without errors.
+- [ ] Running with `-a / --all` correctly displays `[OPEN]`, `[CLOSED]`, and `[FILTERED]` according to the TCP Connect result.
+- [ ] Running with `-s / --status` (e.g., `-s open,filtered` or `-s CLOSED`) displays only the selected states.
+- [ ] Running with a combined `-p` (e.g., `-p 80,22,80,8000-8002`) removes duplicates and tests in ascending order (`22, 80, 8000, 8001, 8002`).
+- [ ] Passing a valid domain displays `<domain> (<IP>)` in the header and resolves DNS only once.
+- [ ] Passing a nonexistent domain exits with code `1` and prints a clear message to `stderr`.
+- [ ] Passing an invalid `-p` (`0`, `70000`, `abc`, `100-50`), invalid `-t` (`0`, `-1`, `abc`), invalid `-s` (`foo`, `open,`), or combining `-a` with `-s` exits with code `2` and prints to `stderr`.
+- [ ] Pressing `Ctrl+C` during the scan exits cleanly with code `130`.
