@@ -1,5 +1,6 @@
 import argparse
 import sys
+import math
 
 
 def parse_args():
@@ -20,7 +21,7 @@ def parse_args():
     parser.add_argument(
         '-t', '--timeout',
         default=1.0,
-        type=float,
+        type=parse_timeout,
         help='Maximum wait time per port in seconds',
     )
     group = parser.add_mutually_exclusive_group()
@@ -31,6 +32,7 @@ def parse_args():
     )
     group.add_argument(
         '-s', '--status',
+        type=parse_status,
         help='Filters displayed states using a comma-separated list from `open`, `closed`, and `filtered`',
     )
     return parser.parse_args()
@@ -71,7 +73,30 @@ def parse_ports(port_string):
             port_set.add(part_num)
     return sorted(port_set)
             
+def parse_timeout(time_string):
+    try:
+        time_float = float(time_string)
+    except ValueError:
+        raise argparse.ArgumentTypeError('Invalid value for timeout')
+    if math.isfinite(time_float) and time_float > 0:
+        return time_float
+    else:
+        raise argparse.ArgumentTypeError('Invalid value for timeout')
+        
 
+def parse_status(status_string):
+    status_list = status_string.split(',')
+    status_set = set()
+    for status in status_list:
+        try: 
+            status = status.lower()
+            if status == 'open' or status == 'closed' or status == 'filtered':
+                status_set.add(status)
+            else:
+                raise argparse.ArgumentTypeError('Invalid status, has to be comma-separated list with open, filtered or closed')
+        except ValueError:
+            raise argparse.ArgumentTypeError('Invalid status, has to be comma-separated list with open, filtered or closed')    
+    return sorted(status_set)
 
 
     
