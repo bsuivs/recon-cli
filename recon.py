@@ -1,4 +1,5 @@
 import argparse
+import socket
 import sys
 import math
 
@@ -40,7 +41,16 @@ def parse_args():
 
 def main():
     args = parse_args()
-    print(args)
+    try:
+        (family, sockaddr) = resolve_target(args.target)
+        ip = sockaddr[0]
+    except socket.gaierror:
+        print("Connection fail! Invalid IP address.", file=sys.stderr)
+        return 1
+    if ip == args.target:
+        print(f"Scanning {args.target}...")
+    else:
+        print(f"Scanning {args.target} ({ip})...")
     return 0
 
 def parse_single_port(port_string):
@@ -88,18 +98,16 @@ def parse_status(status_string):
     status_list = status_string.split(',')
     status_set = set()
     for status in status_list:
-        try: 
-            status = status.lower()
-            if status == 'open' or status == 'closed' or status == 'filtered':
-                status_set.add(status)
-            else:
-                raise argparse.ArgumentTypeError('Invalid status, has to be comma-separated list with open, filtered or closed')
-        except ValueError:
-            raise argparse.ArgumentTypeError('Invalid status, has to be comma-separated list with open, filtered or closed')    
+        status = status.lower()
+        if status == 'open' or status == 'closed' or status == 'filtered':
+            status_set.add(status)
+        else:
+            raise argparse.ArgumentTypeError('Invalid status, has to be comma-separated list with open, filtered or closed')
     return sorted(status_set)
 
-
-    
+def resolve_target(target):
+    target_info = socket.getaddrinfo(target, port=None, type=socket.SOCK_STREAM)
+    return (target_info[0][0], target_info[0][4])
 
 if __name__ == "__main__":
     sys.exit(main())
