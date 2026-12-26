@@ -2,7 +2,7 @@ import argparse
 import socket
 import sys
 import math
-
+import errno
 
 def parse_args():
     parser = argparse.ArgumentParser(
@@ -38,20 +38,6 @@ def parse_args():
     )
     return parser.parse_args()
 
-
-def main():
-    args = parse_args()
-    try:
-        (family, sockaddr) = resolve_target(args.target)
-        ip = sockaddr[0]
-    except socket.gaierror:
-        print("Connection fail! Invalid IP address.", file=sys.stderr)
-        return 1
-    if ip == args.target:
-        print(f"Scanning {args.target}...")
-    else:
-        print(f"Scanning {args.target} ({ip})...")
-    return 0
 
 def parse_single_port(port_string):
     if port_string.isascii() and port_string.isdigit():
@@ -108,6 +94,76 @@ def parse_status(status_string):
 def resolve_target(target):
     target_info = socket.getaddrinfo(target, port=None, type=socket.SOCK_STREAM)
     return (target_info[0][0], target_info[0][4])
+
+def scan_port(family, sockaddr, port, timeout):
+    if family == socket.AF_INET:
+        address = (sockaddr[0], port)
+    else:
+        address = (sockaddr[0], port, sockaddr[2], sockaddr[3])
+    with socket.socket(family, type=socket.SOCK_STREAM) as sock:
+        sock.settimeout(timeout)
+        try:
+            err = sock.connect_ex(address)
+        except TimeoutError:
+            return 'filtered'
+    if err == 0:
+        return 'open'
+    elif err == errno.ECONNREFUSED:
+        return 'closed'
+    else:
+        return 'filtered'
+    
+def main():
+    args = parse_args()
+    try:
+        (family, sockaddr) = resolve_target(args.target)
+        ip = sockaddr[0]
+    except socket.gaierror:
+        print("Connection fail! Could not resolve target.", file=sys.stderr)
+        return 1
+    if ip == args.target:
+        print(f"Scanning {args.target}...")
+    else:
+        print(f"Scanning {args.target} ({ip})...")
+    if args.all:
+        status_list = ('closed','filtered','open')
+        search_mode = 'all'
+    elif args.status is not None:
+        status_list = args.status
+        search_mode = 'status'
+    else:
+        status_list = {'open'}
+        search_mode = 'default'
+    found_ports = 0
+    tested_ports = 0
+    try:
+        for port in args.ports:
+            status = scan_port(family, sockaddr, port, args.timeout)
+            if status in status_list:
+                print(f"[{status.upper()}] {port}/tcp")
+            if status == 'open':
+                found_ports +=1
+            tested_ports +=1
+        if found_ports == 1:
+            singular_or_plural = ''
+        else:
+            singular_or_plural = 's' 
+        print(f'Done: {found_ports} open port{singular_or_plural} found', end='')
+        if search_mode != 'default':
+            print(f" ({tested_ports} tested)", end='')
+        print(".")
+        return 0
+    except KeyboardInterrupt:
+        print("\nScan interrupted")
+        if found_ports == 1:
+            singular_or_plural = ''
+        else:
+            singular_or_plural = 's' 
+        print(f"{found_ports} port{singular_or_plural} found", end='') 
+        if search_mode != 'default':
+            print(f" ({tested_ports} tested)",end='')
+        print('.')
+        return 130
 
 if __name__ == "__main__":
     sys.exit(main())
